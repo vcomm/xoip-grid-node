@@ -1,0 +1,75 @@
+services:
+  sfu-gateway:
+    image: ${XOIP_SFU_IMAGE:-xoip-sfu:latest}
+    container_name: sfu-mediasoup-ag
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - HTTP_HOST=0.0.0.0
+      - HTTP_PORT=3000
+      - SFU_HOST_HTTP_PORT=${SFU_HOST_HTTP_PORT:-3010}
+      - HTTPS_ENABLED=${HTTPS_ENABLED:-true}
+      - LAN_IP=${LAN_IP:-127.0.0.1}
+      - MEDIASOUP_LISTEN_IP=0.0.0.0
+      - MEDIASOUP_ANNOUNCED_IP=${MEDIASOUP_ANNOUNCED_IP:-127.0.0.1}
+      - MEDIASOUP_WORKERS=${MEDIASOUP_WORKERS:-4}
+      - MEDIASOUP_MIN_PORT=${MEDIASOUP_MIN_PORT:-40000}
+      - MEDIASOUP_MAX_PORT=${MEDIASOUP_MAX_PORT:-40100}
+      - MEDIASOUP_LOG_LEVEL=${MEDIASOUP_LOG_LEVEL:-warn}
+      - SFU_BOT_PRIVATE_KEY=${SFU_BOT_PRIVATE_KEY:-}
+      - SFU_ALLOWED_CLIENTS=${SFU_ALLOWED_CLIENTS:-}
+      - SFU_IDENTITY_PATH=/app/data/bot-identity.json
+      - STORAGE_TYPE=mongo
+      - MONGODB_ENABLED=true
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017}
+      - MONGODB_DB_NAME=${MONGODB_DB_NAME:-sfu_qos}
+      - QOS_ENABLED=${QOS_ENABLED:-true}
+      - QOS_INTERVAL_MS=${QOS_INTERVAL_MS:-2000}
+      - QOS_DECISION_ENGINE=${QOS_DECISION_ENGINE:-true}
+      - GRID_ENABLED=${GRID_ENABLED:-true}
+      - GRID_NODE_NAME=${GRID_NODE_NAME:-full-node-1}
+      - GRID_GEO=${GRID_GEO:-EU}
+      - GRID_NAT_TYPE=${GRID_NAT_TYPE:-cone}
+      - GRID_TIER=${GRID_TIER:-paid}
+      - GRID_MAX_PEERS=${GRID_MAX_PEERS:-20}
+      - GRID_ANNOUNCE_INTERVAL=${GRID_ANNOUNCE_INTERVAL:-30}
+      - GRID_RELAYS=${GRID_RELAYS:-}
+      - GRID_PUBLIC_ENDPOINT=${GRID_PUBLIC_ENDPOINT:-}
+    ports:
+      - "${SFU_HOST_HTTP_PORT:-3010}:3000/tcp"
+      - "40000-40100:40000-40100/udp"
+    volumes:
+      - sfu-data:/app/data
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -k -f https://localhost:3000/health || curl -f http://localhost:3000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  mongodb:
+    image: mongo:7.0
+    container_name: sfu-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+      - mongodb-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  sfu-data:
+    name: sfu-data-storage
+  mongodb-data:
+    name: sfu-mongodb-data
+  mongodb-config:
+    name: sfu-mongodb-config
